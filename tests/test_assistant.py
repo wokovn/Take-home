@@ -23,6 +23,14 @@ def answer(text, titles=("1",), indices=None):
     return result
 
 
+def test_flash_default_uses_high_thinking(monkeypatch):
+    monkeypatch.delenv("GEMINI_THINKING_LEVEL", raising=False)
+    config = bot._build_thinking_config(bot.DEFAULT_MODEL)
+    assert bot.DEFAULT_MODEL == "gemini-3.8-flash"
+    assert config.thinking_level == "HIGH"
+    assert config.thinking_budget is None
+
+
 def test_prompt():
     assert bot.SYSTEM_PROMPT == (
         "You are OptiBot, the customer-support bot for OptiSigns.com.\n"
@@ -76,3 +84,9 @@ def test_fresh_chat_finds_existing_store_without_creating_one(monkeypatch, tmp_p
     _, name, _, urls = bot.create_session()
     assert name == "existing" and urls == {"1": URLS["1"]}
     stores.create.assert_not_called()
+
+
+def test_refusal_uses_model_decision_not_phrases():
+    supported = "If you can't find a file, check Trash."
+    assert answer(supported).startswith(supported)
+    assert answer(bot.NO_ANSWER) == bot.OUT_OF_SCOPE_REPLY

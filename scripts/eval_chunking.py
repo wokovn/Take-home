@@ -16,7 +16,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from assistant.main import ask_optibot, load_article_urls
+from assistant.main import DEFAULT_MODEL, OUT_OF_SCOPE_REPLY, ask_optibot
 from vector_upload.main import estimate_chunks, estimate_tokens, extract_article_url
 
 # Candidate (max_tokens_per_chunk, max_overlap_tokens) pairs for A/B chunking tests.
@@ -34,39 +34,37 @@ POLL_TIMEOUT_SECONDS = 120.0
 
 # Gold evaluation queries covering in-scope OptiSigns guides and one out-of-scope refusal.
 EVAL_QUESTIONS: list[dict[str, Any]] = [
-    {"question": "How do I add a YouTube video?", "expect_found": True, "keyword": "youtube"},
-    {"question": "How do I restore deleted content using Trash?", "expect_found": True, "keyword": "trash"},
-    {"question": "How do I connect Microsoft Teams Rooms to OptiSigns?", "expect_found": True, "keyword": "teams"},
-    {"question": "How do inbound webhook datasources work in Designer?", "expect_found": True, "keyword": "webhook"},
-    {"question": "What is the recipe for baking sourdough bread?", "expect_found": False, "keyword": ""},
+    {"question": "How do I add a YouTube video?",
+     "article_id": "360051014713", "keyword": "youtube"},
+    {"question": "How do I restore deleted content using Trash?",
+     "article_id": "58353855836307", "keyword": "trash"},
+    {"question": "How do I connect Microsoft Teams Rooms to OptiSigns?",
+     "article_id": "52350277262483", "keyword": "teams"},
+    {"question": "How do inbound webhook datasources work in Designer?",
+     "article_id": "55719322614803", "keyword": "webhook"},
+    {"question": "What is the recipe for baking sourdough bread?", "article_id": None, "keyword": ""},
 ]
 
-_BULLET_RE = re.compile(r"(?m)^\s*(?:[-*•]|\d+\.)\s+")
-_CITATION_RE = re.compile(r"(?im)^\s*\*{0,2}article\s+url\*{0,2}\s*:\s*https?://\S+")
+_BULLET_RE = re.compile(r"(?m)^[ \t]*(?:[-*•]|\d+[.)])\s+")
+_CITATION_RE = re.compile(r"(?im)^Article URL:\s*(\S+)")
+_ARTICLE = re.compile(r"https://support\.optisigns\.com/hc/en-us/articles/(\d+)(?:-[^\s/?#]+)?")
 
 
-def score_reply(reply: str, *, expect_found: bool) -> dict[str, Any]:
-    """Evaluate a single OptiBot reply against assignment constraints."""
+def score_reply(reply: str, *, article_id: str | None, keyword: str = "") -> dict[str, Any]:
+    """Check citation identity, topic and format. This cannot establish factual accuracy."""
     bullets = len(_BULLET_RE.findall(reply))
-    citations = len(_CITATION_RE.findall(reply))
-    looks_refusal = bool(
-        re.search(
-            r"(?i)\b(cannot find|can't find|not found|not in the uploaded|no information|don't have)\b",
-            reply,
-        )
-    )
-
-    if expect_found:
-        passed = bool(reply.strip()) and not looks_refusal and bullets <= MAX_BULLETS and 1 <= citations <= MAX_CITATIONS
+    urls = _CITATION_RE.findall(reply)
+    matches = [_ARTICLE.fullmatch(url) for url in urls]
+    body = _CITATION_RE.sub("", reply).strip()
+    refusal = body == OUT_OF_SCOPE_REPLY
+    if article_id:
+        passed = (bool(body) and not refusal and bullets <= MAX_BULLETS
+                  and 1 <= len(urls) <= MAX_CITATIONS and all(matches)
+                  and any(m.group(1) == article_id for m in matches)
+                  and keyword.casefold() in body.casefold())
     else:
-        passed = looks_refusal and citations == 0
-
-    return {
-        "passed": passed,
-        "bullets": bullets,
-        "citations": citations,
-        "refusal": looks_refusal,
-    }
+        passed = reply.strip() == OUT_OF_SCOPE_REPLY
+    return {"passed": passed, "bullets": bullets, "citations": len(urls), "refusal": refusal}
 
 
 def evaluate_offline(md_dir: Path, configs: list[tuple[int, int]] = DEFAULT_CONFIGS) -> list[dict[str, Any]]:
@@ -102,7 +100,8 @@ def _select_sample_files(md_dir: Path, max_files: int) -> list[Path]:
     priority_terms = ("youtube", "trash", "teams", "webhook")
     priority = [p for p in all_files if any(term in p.stem.lower() for term in priority_terms)]
     others = [p for p in all_files if p not in priority]
-    return (priority + others)[:max_files]
+    targets = {q["article_id"] for q in EVAL_QUESTIONS if q["article_id"]}
+    return sorted(priority + others, key=lambda p: p.stem.split("-", 1)[0] not in targets)[:max_files]
 
 
 def evaluate_online(
@@ -110,7 +109,7 @@ def evaluate_online(
     *,
     configs: list[tuple[int, int]] = DEFAULT_CONFIGS,
     max_files: int = DEFAULT_MAX_EVAL_FILES,
-    model: str = "gemini-2.5-flash",
+    model: str = DEFAULT_MODEL,
 ) -> list[dict[str, Any]]:
     """Create temporary isolated File Search Stores per chunking config, query gold set, and clean up."""
     load_dotenv(ROOT_DIR / ".env")
@@ -119,7 +118,12 @@ def evaluate_online(
 
     client = genai.Client()
     sample_files = _select_sample_files(md_dir, max_files)
-    url_map = load_article_urls()
+    url_map = {p.stem: extract_article_url(p.read_text(encoding="utf-8")) for p in sample_files}
+    missing = {q["article_id"] for q in EVAL_QUESTIONS if q["article_id"]} - {
+        slug.split("-", 1)[0] for slug in url_map
+    }
+    if missing:
+        raise ValueError(f"Benchmark sample missing target articles: {sorted(missing)}")
     summary_rows: list[dict[str, Any]] = []
 
     # Evaluate each candidate config in an isolated temporary store, then always clean up.
@@ -166,7 +170,8 @@ def evaluate_online(
                 t0 = time.monotonic()
                 reply = ask_optibot(item["question"], client, store.name, model, url_map)
                 latencies.append(time.monotonic() - t0)
-                score = score_reply(reply, expect_found=item["expect_found"])
+                score = score_reply(reply, article_id=item["article_id"], keyword=item["keyword"])
+                print(f"{item['question']} ({score['passed']})\n{reply}\n")
                 if score["passed"]:
                     passed += 1
 
@@ -189,11 +194,12 @@ def evaluate_online(
 
 
 def main() -> None:
+    load_dotenv(ROOT_DIR / ".env")
     parser = argparse.ArgumentParser(description="Benchmark chunking configs offline or online.")
     parser.add_argument("--mode", choices=["offline", "online"], default="offline")
     parser.add_argument("--md-dir", type=Path, default=ROOT_DIR / "scrape" / "data" / "markdown")
     parser.add_argument("--max-files", type=int, default=DEFAULT_MAX_EVAL_FILES)
-    parser.add_argument("--model", default=os.getenv("GEMINI_MODEL") or "gemini-2.5-flash")
+    parser.add_argument("--model", default=os.getenv("GEMINI_MODEL") or DEFAULT_MODEL)
     args = parser.parse_args()
 
     if args.mode == "offline":
