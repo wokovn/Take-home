@@ -221,3 +221,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local IDE & agent settings
+.vscode/
+.agents/
+
+# Local env overrides (keep .env.sample)
+.env.*
+!.env.sample
+
+# Generated scraped data
+scrape/data/
+
+# OS files
+.DS_Store
+Thumbs.db
