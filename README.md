@@ -1,6 +1,6 @@
 # OptiBot
 
-A Python CLI that turns OptiSigns Help Center articles into Markdown and answers support questions with **Gemini 3.5 Flash-Lite**, File Search and source links.
+Stateless Zendesk-to-Gemini File Search sync and grounded support CLI (**Gemini 3.5 Flash-Lite**) with hash-based delta updates and verified `Article URL:` citations.
 
 [**Daily job logs**](https://github.com/wokovn/Take-home/actions/workflows/daily-sync.yml) · [Upload report](https://github.com/wokovn/Take-home/blob/main/docs/upload-report.json) · [Benchmark results](https://github.com/wokovn/Take-home/blob/main/docs/benchmark.md) · [Recorded answers](https://github.com/wokovn/Take-home/blob/main/docs/benchmark-answers.json) · [Docker setup](https://github.com/wokovn/Take-home/blob/main/docs/sync.md)
 
