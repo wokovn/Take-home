@@ -1,4 +1,5 @@
 """Assistant contract and grounding behavior."""
+from datetime import datetime
 from types import SimpleNamespace as Obj
 from unittest.mock import Mock
 
@@ -6,6 +7,7 @@ import pytest
 
 import assistant.main as bot
 from vector_upload.delta import SOURCE
+from vector_upload.main import DOCUMENT_PAGE_SIZE
 
 URL = "https://support.optisigns.com/hc/en-us/articles/"
 URLS = {str(i): URL + str(i) for i in range(5)}
@@ -150,3 +152,85 @@ def test_ask_returns_safe_nonzero_error(monkeypatch):
     with pytest.raises(SystemExit, match="quota") as error:
         bot.ask_once("Hello")
     assert "private" not in str(error.value)
+
+
+def store_snapshot(
+    name="fileSearchStores/store-1",
+    updated="2026-12-17T00:00:00+00:00",
+    active=1,
+    pending=None,
+    failed=None,
+    size_bytes=1234,
+):
+    return Obj(
+        name=name,
+        update_time=datetime.fromisoformat(updated),
+        active_documents_count=active,
+        pending_documents_count=pending,
+        failed_documents_count=failed,
+        size_bytes=size_bytes,
+    )
+
+
+def _setup_session_env(monkeypatch, tmp_path, store_name="fileSearchStores/store-1"):
+    monkeypatch.setattr(bot, "load_dotenv", Mock())
+    monkeypatch.setattr(bot, "URL_CACHE_PATH", tmp_path / "url-map-cache.json")
+    monkeypatch.setenv("GEMINI_FILE_SEARCH_STORE_NAME", store_name)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    client = Mock()
+    monkeypatch.setattr(bot.genai, "Client", Mock(return_value=client))
+    return client
+
+
+def test_create_session_uses_max_page_size_and_reuses_valid_cache(monkeypatch, tmp_path):
+    client = _setup_session_env(monkeypatch, tmp_path)
+    stores = client.file_search_stores
+    stores.get.return_value = store_snapshot()
+    stores.documents.list.return_value = [document()]
+
+    _, _, _, first_urls = bot.create_session()
+    assert first_urls == {"1-guide": URLS["1"], "store/documents/1": URLS["1"]}
+    stores.documents.list.assert_called_once_with(
+        parent="fileSearchStores/store-1",
+        config={"page_size": DOCUMENT_PAGE_SIZE},
+    )
+
+    stores.documents.list.reset_mock()
+    _, _, _, cached_urls = bot.create_session()
+    assert cached_urls == first_urls
+    stores.documents.list.assert_not_called()
+
+
+def test_create_session_refreshes_cache_when_store_changes(monkeypatch, tmp_path):
+    client = _setup_session_env(monkeypatch, tmp_path)
+    stores = client.file_search_stores
+    stores.get.return_value = store_snapshot(updated="2026-12-17T00:00:00+00:00", active=1)
+    stores.documents.list.return_value = [document()]
+    bot.create_session()
+
+    updated_doc = document(name="store/documents/2", url=URLS["2"])
+    updated_doc.display_name = "2-guide"
+    updated_doc.custom_metadata[1].string_value = "2"
+    stores.get.return_value = store_snapshot(updated="2026-12-17T01:00:00+00:00", active=2)
+    stores.documents.list.return_value = [document(), updated_doc]
+
+    _, _, _, refreshed_urls = bot.create_session()
+    assert refreshed_urls["2-guide"] == URLS["2"]
+    assert stores.documents.list.call_count == 2
+
+
+def test_create_session_skips_cache_while_documents_pending_or_cache_corrupt(monkeypatch, tmp_path):
+    client = _setup_session_env(monkeypatch, tmp_path)
+    stores = client.file_search_stores
+    cache_path = tmp_path / "url-map-cache.json"
+    cache_path.write_text("{not valid json", encoding="utf-8")
+    stores.get.return_value = store_snapshot(pending=1)
+    stores.documents.list.return_value = [document()]
+
+    _, _, _, urls = bot.create_session()
+    assert urls == {"1-guide": URLS["1"], "store/documents/1": URLS["1"]}
+    stores.documents.list.assert_called_once()
+
+    stores.documents.list.reset_mock()
+    bot.create_session()
+    stores.documents.list.assert_called_once()

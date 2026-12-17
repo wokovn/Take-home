@@ -1,5 +1,7 @@
 """OptiBot support assistant backed by a Google Gemini File Search Store."""
 
+from datetime import datetime
+import json
 import os
 from pathlib import Path
 import re
@@ -8,11 +10,12 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
 import httpx2
-from vector_upload.delta import article_url_matches, get_metadata_value, manages
-from vector_upload.main import resolve_store_name
+from vector_upload.delta import SOURCE, article_url_matches, get_metadata_value, manages
+from vector_upload.main import DATA_DIR, DOCUMENT_PAGE_SIZE, resolve_store_name
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+URL_CACHE_PATH = DATA_DIR / "url-map-cache.json"
 DEFAULT_TIMEOUT_SECONDS = 60
 MILLISECONDS_PER_SECOND = 1000
 REQUEST_ERRORS = (errors.APIError, httpx2.RequestError, TimeoutError)
@@ -238,6 +241,89 @@ def ask_optibot(
     return f"{body}\n\n{citations}" if body else citations
 
 
+def _is_optional_int(value) -> bool:
+    return value is None or (isinstance(value, int) and not isinstance(value, bool))
+
+
+def _store_fingerprint(store_name: str, store) -> dict[str, object] | None:
+    """Build a cache key from live store state, or None while indexing or unknown."""
+    update_time = getattr(store, "update_time", None)
+    if isinstance(update_time, datetime):
+        stamp = update_time.isoformat()
+    elif isinstance(update_time, str) and update_time:
+        stamp = update_time
+    else:
+        return None
+
+    pending = getattr(store, "pending_documents_count", None)
+    active = getattr(store, "active_documents_count", None)
+    failed = getattr(store, "failed_documents_count", None)
+    size_bytes = getattr(store, "size_bytes", None)
+    if not all(_is_optional_int(v) for v in (pending, active, failed, size_bytes)):
+        return None
+    if pending:
+        return None
+
+    return {
+        "store_name": store_name,
+        "update_time": stamp,
+        "active_documents_count": active or 0,
+        "failed_documents_count": failed or 0,
+        "size_bytes": size_bytes or 0,
+    }
+
+
+def _read_url_cache(fingerprint: dict[str, object]) -> dict[str, str] | None:
+    """Return cached article URLs when the store fingerprint matches and entries are valid."""
+    try:
+        payload = json.loads(URL_CACHE_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or payload.get("fingerprint") != fingerprint:
+        return None
+    urls = payload.get("urls")
+    prefix = f"https://{SOURCE}/articles/"
+    if not isinstance(urls, dict) or not all(
+        isinstance(k, str) and k and isinstance(v, str) and v.startswith(prefix)
+        for k, v in urls.items()
+    ):
+        return None
+    return urls
+
+
+def _write_url_cache(fingerprint: dict[str, object], url_map: dict[str, str]) -> None:
+    """Persist validated store URLs atomically; ignore read-only disk errors."""
+    try:
+        URL_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        staging = URL_CACHE_PATH.with_suffix(".tmp")
+        staging.write_text(
+            json.dumps({"fingerprint": fingerprint, "urls": url_map}),
+            encoding="utf-8",
+        )
+        staging.replace(URL_CACHE_PATH)
+    except OSError:
+        pass
+
+
+def _load_store_urls(client: genai.Client, store_name: str) -> dict[str, str]:
+    """Load verified article URLs from cache when unchanged, else list with max page size."""
+    store = client.file_search_stores.get(name=store_name)
+    fingerprint = _store_fingerprint(store_name, store)
+    if fingerprint:
+        cached = _read_url_cache(fingerprint)
+        if cached is not None:
+            return cached
+
+    documents = client.file_search_stores.documents.list(
+        parent=store_name,
+        config={"page_size": DOCUMENT_PAGE_SIZE},
+    )
+    url_map = load_article_urls(documents)
+    if fingerprint:
+        _write_url_cache(fingerprint, url_map)
+    return url_map
+
+
 def create_session() -> tuple[genai.Client, str, str, dict[str, str]]:
     """Load credentials/config from .env and initialize a Gemini client and URL lookup map."""
     load_dotenv(ROOT_DIR / ".env")
@@ -259,7 +345,7 @@ def create_session() -> tuple[genai.Client, str, str, dict[str, str]]:
         raise ValueError("Run python main.py first or set GEMINI_FILE_SEARCH_STORE_NAME")
 
     model = (os.getenv("GEMINI_MODEL") or "").strip() or DEFAULT_MODEL
-    url_map = load_article_urls(client.file_search_stores.documents.list(parent=store_name))
+    url_map = _load_store_urls(client, store_name)
     return client, store_name, model, url_map
 
 

@@ -32,6 +32,8 @@ MD_DIR = DATA_DIR / "markdown"
 MAX_TOKENS_PER_CHUNK = int(os.getenv("MAX_TOKENS_PER_CHUNK") or 400)
 MAX_OVERLAP_TOKENS = int(os.getenv("MAX_OVERLAP_TOKENS") or 50)
 
+DOCUMENT_PAGE_SIZE = 20  # Gemini documents.list maximum, default is 10.
+METADATA_PROGRESS_INTERVAL = 100
 DEFAULT_UPLOAD_WORKERS = 4
 DEFAULT_POLL_INTERVAL_SECONDS = 2.0
 DEFAULT_POLL_TIMEOUT_SECONDS = 120.0
@@ -126,10 +128,19 @@ def _safe_delete_doc(client: Any, doc_name: str) -> bool:
 def _remote_index(client: Any, store_name: str) -> dict[str, list[Any]]:
     """Keep every version until we know which one matches the current source."""
     grouped: dict[str, list[Any]] = {}
-    for doc in client.file_search_stores.documents.list(parent=store_name):
+    print("Loading Gemini document metadata...", flush=True)
+    start = time.monotonic()
+    documents = client.file_search_stores.documents.list(
+        parent=store_name, config={"page_size": DOCUMENT_PAGE_SIZE}
+    )
+    count = 0
+    for count, doc in enumerate(documents, start=1):
         article_id = get_metadata_value(doc, "article_id")
         if doc.name and manages(doc, article_id):
             grouped.setdefault(article_id, []).append(doc)
+        if count % METADATA_PROGRESS_INTERVAL == 0:
+            print(f"  Read {count} documents...", flush=True)
+    print(f"Loaded metadata for {count} documents in {time.monotonic() - start:.1f}s.")
     return grouped
 
 
