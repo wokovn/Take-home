@@ -1,0 +1,54 @@
+name: Daily sync
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build sync image
+        run: docker build -t kb-sync .
+      - name: Sync Help Center articles
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_FILE_SEARCH_STORE_NAME: ${{ secrets.GEMINI_FILE_SEARCH_STORE_NAME }}
+        run: |
+          : "${GEMINI_API_KEY:?Set GEMINI_API_KEY in repository secrets}"
+          : "${GEMINI_FILE_SEARCH_STORE_NAME:?Set GEMINI_FILE_SEARCH_STORE_NAME in repository secrets}"
+          mkdir -p logs
+          docker run --rm -e GEMINI_API_KEY -e GEMINI_FILE_SEARCH_STORE_NAME \
+            -v "$PWD/logs:/app/data/logs" kb-sync
+      - name: Summarize run
+        if: always()
+        run: |
+          if test -f logs/latest.json; then
+            jq 'del(.store_name)' logs/latest.json > sync.json
+            {
+              echo '### Sync result'
+              echo '```json'
+              cat sync.json
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'No sync report produced. Check the failed step.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sync-${{ github.run_id }}-${{ github.run_attempt }}
+          path: sync.json
+          retention-days: 30
+          if-no-files-found: error

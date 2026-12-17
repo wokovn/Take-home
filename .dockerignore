@@ -1,0 +1,15 @@
+.git
+.venv
+.agents
+.github
+.vscode
+.pytest_cache
+__pycache__
+.env
+.env.*
+!.env.sample
+AGENTS.md
+docs
+scrape/data
+tests
+*.pyc
