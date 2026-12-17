@@ -2,7 +2,8 @@ name: Daily sync
 
 on:
   schedule:
-    - cron: "17 2 * * *"
+    - cron: "30 4 * * *"
+      timezone: "Asia/Ho_Chi_Minh"
   workflow_dispatch:
 
 permissions:
