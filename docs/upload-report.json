@@ -1,0 +1,14 @@
+{
+  "started_at": "2026-12-17T03:02:08Z",
+  "finished_at": "2026-12-17T03:15:21Z",
+  "status": "success",
+  "step": "all",
+  "scraped": 399,
+  "added": 368,
+  "updated": 0,
+  "skipped": 31,
+  "failed": 0,
+  "files_embedded": 368,
+  "chunks_embedded": 1309,
+  "pending_cleanup": 0
+}
