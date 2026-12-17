@@ -63,10 +63,29 @@ def test_unverified_answer_is_refused(titles, indices):
     assert answer("Made up", titles, indices) == bot.OUT_OF_SCOPE_REPLY
 
 
-def test_long_answer_links_to_guide():
-    result = answer("- Step\n" * 6)
-    assert "Step" not in result and URLS["1"] in result
+def test_long_answer_keeps_direct_answer_and_five_steps():
+    intro = "No. You still need to paste the signage URL manually."
+    steps = [f"{n}) Step {n}" for n in range(1, 7)]
+    body = "\n".join([intro, *steps])
+    reply = answer(body)
+    assert reply.startswith("\n".join([intro, *steps[:5]]))
+    assert "Step 6" not in reply and "remaining steps" in reply
+    assert reply.endswith("Article URL: " + URLS["1"])
     assert answer("- Step\n" * 5).count("- Step") == 5
+
+
+def test_nested_details_keep_their_parent_and_final_step():
+    body = "1. Open Apps\n2. YouTube\n   - URL required\n   - Name optional\n3. Save\n4. Assign"
+    reply = answer(body)
+    assert bot.count_bullets(reply) == 4
+    assert all(part in reply for part in ("URL required", "Name optional", "4. Assign"))
+    assert "remaining steps" not in reply
+
+
+def test_code_block_is_not_cut_as_a_list():
+    body = "Send this payload:\n~~~yaml\n" + "- value\n" * 6 + "~~~\n* Submit"
+    assert bot.count_bullets(body) == 1
+    assert answer(body).startswith(body)
 
 
 def document(name="store/documents/1", source=SOURCE, url=URLS["1"]):

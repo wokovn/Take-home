@@ -16,7 +16,9 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from assistant.main import DEFAULT_MODEL, OUT_OF_SCOPE_REPLY, ask_optibot
+from assistant.main import (
+    DEFAULT_MODEL, MAX_BULLETS, MAX_CITATIONS, OUT_OF_SCOPE_REPLY, ask_optibot, count_bullets,
+)
 from vector_upload.main import estimate_chunks, estimate_tokens, extract_article_url
 
 # Candidate (max_tokens_per_chunk, max_overlap_tokens) pairs for A/B chunking tests.
@@ -25,9 +27,6 @@ DEFAULT_CONFIGS: list[tuple[int, int]] = [
     (400, 50),
     (512, 80),
 ]
-# Rubric limits mirrored from OptiBot's system prompt for automated reply scoring.
-MAX_BULLETS = 5
-MAX_CITATIONS = 3
 DEFAULT_MAX_EVAL_FILES = 15
 POLL_INTERVAL_SECONDS = 1.5
 POLL_TIMEOUT_SECONDS = 120.0
@@ -45,14 +44,13 @@ EVAL_QUESTIONS: list[dict[str, Any]] = [
     {"question": "What is the recipe for baking sourdough bread?", "article_id": None, "keyword": ""},
 ]
 
-_BULLET_RE = re.compile(r"(?m)^[ \t]*(?:[-*•]|\d+[.)])\s+")
 _CITATION_RE = re.compile(r"(?im)^Article URL:\s*(\S+)")
 _ARTICLE = re.compile(r"https://support\.optisigns\.com/hc/en-us/articles/(\d+)(?:-[^\s/?#]+)?")
 
 
 def score_reply(reply: str, *, article_id: str | None, keyword: str = "") -> dict[str, Any]:
     """Check citation identity, topic and format. This cannot establish factual accuracy."""
-    bullets = len(_BULLET_RE.findall(reply))
+    bullets = count_bullets(reply)
     urls = _CITATION_RE.findall(reply)
     matches = [_ARTICLE.fullmatch(url) for url in urls]
     body = _CITATION_RE.sub("", reply).strip()

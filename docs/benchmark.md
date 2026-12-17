@@ -21,7 +21,7 @@ Each configuration used a separate temporary store containing the same 12 articl
 | 512/50 | 5/5 | 5/6 | 13.65 s |
 | 512/80 | 5/5 | 5/6 | 13.50 s |
 
-The support checks required the expected article ID, a topic word in the answer, one to three valid citations and at most five bullets. The weather check required a refusal. All six misses involved Teams Rooms or webhooks. The CLI replaced a long answer with a link to the correct guide. This meets the five-bullet fallback rule but fails the stricter topic-word check.
+The support checks required the expected article ID, a topic word in the answer, one to three valid citations and at most five bullets. The weather check required a refusal. All six misses involved Teams Rooms or webhooks. The CLI version tested at the time replaced long answers with a link to the correct guide. This met the five-bullet fallback rule but failed the stricter topic-word check. The current CLI keeps the introduction and up to five steps before linking to the rest. The historical results have not been rescored.
 
 The checks do not verify every claim. Latency excludes indexing and reflects two batches of parallel runs. The default evaluation script uses a smaller set of configurations and different questions. Read the [recorded outputs](benchmark-answers.json) to inspect this experiment without calling the API.
 
