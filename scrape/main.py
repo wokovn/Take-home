@@ -83,7 +83,7 @@ def clean_html(html: str) -> str:
 
     # 4. Convert to Markdown preserving headings, relative links, code blocks, and tables
     md = markdownify(str(soup), heading_style="ATX", table_infer_header=True)
-    md = md.replace("\xa0", " ")
+    md = md.replace("\xa0", " ").replace("\r\n", "\n").replace("\r", "\n")
     md = re.sub(r"\n{3,}", "\n\n", md).strip()
     return md
 

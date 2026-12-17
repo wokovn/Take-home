@@ -1,6 +1,7 @@
 """Delta uploader for syncing local Markdown articles to a Gemini File Search Store."""
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from http import HTTPStatus
 import hashlib
@@ -18,6 +19,9 @@ from google import genai
 
 from google.genai.types import DocumentState
 from scrape.main import URL, REQUEST_TIMEOUT
+from vector_upload.delta import (
+    SOURCE, article_url_matches, confirmed_unpublished, get_metadata_value, manages, plan_delta,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BASE_DIR.parent
@@ -67,14 +71,6 @@ def extract_article_url(text: str) -> str:
     for line in text.splitlines()[:HEADER_SCAN_LINES]:
         if line.startswith("Article URL:"):
             return line.removeprefix("Article URL:").strip()
-    return ""
-
-
-def get_metadata_value(doc: Any, key: str) -> str:
-    """Read a custom string metadata value from a Gemini File Search document."""
-    for item in doc.custom_metadata or []:
-        if item.key == key:
-            return item.string_value or ""
     return ""
 
 
@@ -132,14 +128,9 @@ def _remote_index(client: Any, store_name: str) -> dict[str, list[Any]]:
     grouped: dict[str, list[Any]] = {}
     for doc in client.file_search_stores.documents.list(parent=store_name):
         article_id = get_metadata_value(doc, "article_id")
-        if article_id and doc.name:
+        if doc.name and manages(doc, article_id):
             grouped.setdefault(article_id, []).append(doc)
     return grouped
-
-
-def _cleanup(client: Any, docs: list[Any], keep: str) -> int:
-    obsolete = {doc.name for doc in docs if doc.name != keep}
-    return sum(not _safe_delete_doc(client, name) for name in sorted(obsolete))
 
 
 def _poll_operation(
@@ -161,6 +152,14 @@ def _poll_operation(
     return operation, None
 
 
+@dataclass(frozen=True)
+class UploadSettings:
+    max_tokens_per_chunk: int
+    max_overlap_tokens: int
+    poll_interval: float
+    poll_timeout: float
+
+
 def _sync_single_file(
     md_path: Path,
     *,
@@ -169,60 +168,52 @@ def _sync_single_file(
     versions: list[Any],
     dry_run: bool,
     source: dict[str, str],
-    max_tokens_per_chunk: int,
-    max_overlap_tokens: int,
-    poll_interval: float,
-    poll_timeout: float,
+    settings: UploadSettings,
 ) -> tuple[str, int, int]:
     """Return the action, indexed chunks and number of deletes to retry."""
     text = md_path.read_text(encoding="utf-8")
     checksum = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    chunks = estimate_chunks(
-        text,
-        max_tokens_per_chunk=max_tokens_per_chunk,
-        max_overlap_tokens=max_overlap_tokens,
-    )
-    slug = md_path.stem
-    article_id = slug.split("-", 1)[0]
-    article_url = extract_article_url(text)
-
     if source and source["checksum"] != checksum:
         raise ValueError("Markdown changed since scrape")
-    # Never race an in-flight operation or retire an unknown version.
-    if any(d.state not in (DocumentState.STATE_ACTIVE, DocumentState.STATE_FAILED) for d in versions):
-        raise RuntimeError("Remote document pending or in unknown state")
-    active = [d for d in versions if d.state == DocumentState.STATE_ACTIVE]
-    matches = [d.name for d in active if get_metadata_value(d, "checksum") == checksum]
+    plan = plan_delta(versions, checksum)
     if dry_run:
-        action = "skipped" if matches else "updated" if active else "added"
-        print(f"[PLAN] {action} {md_path.name}")
-        return action, 0, 0
-    if matches:
-        # A deterministic winner also covers a crash after upload but before deletion.
-        remaining = _cleanup(client, versions, keep=min(matches))
-        print(f"[SKIP] {md_path.name} (unchanged)")
-        return "skipped", 0, remaining
+        print(f"[PLAN] {plan.action} {md_path.name}, delete {len(plan.delete_after_success)} old version(s)")
+        return plan.action, 0, 0
 
+    chunks = 0
+    if plan.action != "skipped":
+        chunks = _upload_verified(client, store_name, md_path, text, checksum, source.get("updated_at"), settings)
+    remaining = sum(not _safe_delete_doc(client, name) for name in plan.delete_after_success)
+    print(f"[{plan.action.upper()}] {md_path.name}")
+    return plan.action, chunks, remaining
+
+
+def _upload_verified(client, store_name, md_path, text, checksum, updated_at, settings: UploadSettings) -> int:
+    """Return the estimated chunk count only after verifying the active replacement."""
+    article_id = md_path.stem.split("-", 1)[0]
+    article_url = extract_article_url(text)
+    chunks = estimate_chunks(text, settings.max_tokens_per_chunk, settings.max_overlap_tokens)
     upload_config = {
-        "display_name": slug,
+        "display_name": md_path.stem,
         "mime_type": "text/markdown",
         "chunking_config": {
             "white_space_config": {
-                "max_tokens_per_chunk": max_tokens_per_chunk,
-                "max_overlap_tokens": max_overlap_tokens,
+                "max_tokens_per_chunk": settings.max_tokens_per_chunk,
+                "max_overlap_tokens": settings.max_overlap_tokens,
             }
         },
         "custom_metadata": [
             {"key": "article_id", "string_value": article_id},
+            {"key": "source", "string_value": SOURCE},
             {"key": "article_url", "string_value": article_url},
             {"key": "checksum", "string_value": checksum},
             {"key": "estimated_chunks", "numeric_value": chunks},
         ],
     }
 
-    if source.get("updated_at"):
+    if updated_at:
         upload_config["custom_metadata"].append(
-            {"key": "source_updated_at", "string_value": source["updated_at"]}
+            {"key": "source_updated_at", "string_value": updated_at}
         )
 
     # A lost response may mean the upload succeeded. Re-list next run instead of
@@ -231,7 +222,7 @@ def _sync_single_file(
         file_search_store_name=store_name, file=md_path, config=upload_config
     )
     operation, error = _poll_operation(
-        client, operation, poll_interval=poll_interval, poll_timeout=poll_timeout
+        client, operation, poll_interval=settings.poll_interval, poll_timeout=settings.poll_timeout
     )
     if error:
         raise RuntimeError(error)
@@ -244,24 +235,21 @@ def _sync_single_file(
         raise RuntimeError("Unexpected document store")
     new = client.file_search_stores.documents.get(name=name)
     if (new.name != name or new.state != DocumentState.STATE_ACTIVE
+            or get_metadata_value(new, "source") != SOURCE
             or get_metadata_value(new, "article_id") != article_id
             or get_metadata_value(new, "checksum") != checksum):
         raise RuntimeError("Replacement not confirmed active with matching metadata")
-    remaining = _cleanup(client, versions, keep=name)
-    action, tag = ("updated", "UPD") if active else ("added", "ADD")
-    print(f"[{tag}]  {md_path.name} (~{chunks} chunks)")
-    return action, chunks, remaining
+    return chunks
 
 
-def prune_missing(client, remote, seen_ids, dry_run):
+def prune_missing(client, remote, seen_ids, dry_run, unavailable=()):
     """Confirm missing managed articles individually before deleting any version."""
     removed = 0
     retry = []
     for article_id in sorted(remote.keys() - seen_ids):
         docs = remote[article_id]
-        prefix = f"https://support.optisigns.com/hc/en-us/articles/{article_id}"
         urls = [get_metadata_value(d, "article_url") for d in docs]
-        if not article_id.isdecimal() or not all(url == prefix or url.startswith(prefix + "-") for url in urls):
+        if not all(article_url_matches(url, article_id) for url in urls):
             continue
         if any(d.state not in (DocumentState.STATE_ACTIVE, DocumentState.STATE_FAILED) for d in docs):
             retry.append(article_id)
@@ -270,14 +258,18 @@ def prune_missing(client, remote, seen_ids, dry_run):
             response = requests.get(f"{URL.removesuffix('.json')}/{article_id}.json",
                                     timeout=REQUEST_TIMEOUT, allow_redirects=False)
             if response.status_code == HTTPStatus.OK:
-                continue
-            if response.status_code != HTTPStatus.NOT_FOUND or response.json().get("error") != "RecordNotFound":
+                if article_id not in unavailable:
+                    continue
+                if not confirmed_unpublished(response.json().get("article"), article_id):
+                    retry.append(article_id)
+                    continue
+            elif response.status_code != HTTPStatus.NOT_FOUND or response.json().get("error") != "RecordNotFound":
                 retry.append(article_id)
                 continue
         except (requests.RequestException, ValueError, AttributeError):
             retry.append(article_id)
             continue
-        if dry_run or not _cleanup(client, docs, keep=""):
+        if dry_run or all(_safe_delete_doc(client, doc.name) for doc in docs):
             removed += 1
             print(f"[{'PLAN' if dry_run else 'REMOVED'}] remove article {article_id}")
         else:
@@ -285,10 +277,7 @@ def prune_missing(client, remote, seen_ids, dry_run):
     return removed, retry
 
 
-def main(*, dry_run=False, seen_ids=None) -> dict[str, Any]:
-    """Compare this scrape with Gemini, independent of earlier runner disks."""
-    load_dotenv(ROOT_DIR / ".env")
-    _ensure_api_key()
+def _load_snapshot(allow_empty: bool):
     snapshot = MD_DIR.parent / "source.json"
     sources = {}
     # A limited scrape must not process stale files from a previous full run.
@@ -299,13 +288,21 @@ def main(*, dry_run=False, seen_ids=None) -> dict[str, Any]:
         md_files = [MD_DIR / f"{slug}.md" for slug in sources]
     else:
         md_files = sorted(MD_DIR.glob("*.md"))
-    if not md_files:
+    if not md_files and not (allow_empty and snapshot.exists()):
         raise FileNotFoundError(f"No markdown files found in {MD_DIR}")
-    if len({path.stem.split("-", 1)[0] for path in md_files}) != len(md_files):
+    saved_ids = {path.stem.split("-", 1)[0] for path in md_files}
+    if len(saved_ids) != len(md_files):
         raise ValueError("Duplicate article IDs in input")
+    return md_files, sources, saved_ids
 
+
+def main(*, dry_run=False, seen_ids=None) -> dict[str, Any]:
+    """Compare this scrape with Gemini, independent of earlier runner disks."""
+    load_dotenv(ROOT_DIR / ".env")
+    _ensure_api_key()
+    md_files, sources, saved_ids = _load_snapshot(allow_empty=bool(seen_ids))
     workers = max(1, int(os.getenv("UPLOAD_WORKERS") or DEFAULT_UPLOAD_WORKERS))
-    settings = dict(
+    settings = UploadSettings(
         max_tokens_per_chunk=int(os.getenv("MAX_TOKENS_PER_CHUNK") or MAX_TOKENS_PER_CHUNK),
         max_overlap_tokens=int(os.getenv("MAX_OVERLAP_TOKENS") or MAX_OVERLAP_TOKENS),
         poll_interval=float(os.getenv("POLL_INTERVAL_SECONDS") or DEFAULT_POLL_INTERVAL_SECONDS),
@@ -324,7 +321,7 @@ def main(*, dry_run=False, seen_ids=None) -> dict[str, Any]:
         try:
             return _sync_single_file(
                 path, client=client, store_name=store_name,
-                versions=remote.get(article_id, []), dry_run=dry_run, source=sources.get(path.stem, {}), **settings
+                versions=remote.get(article_id, []), dry_run=dry_run, source=sources.get(path.stem, {}), settings=settings
             )
         except Exception as exc:
             print(f"[FAIL] {path.name}: {type(exc).__name__}")
@@ -341,7 +338,9 @@ def main(*, dry_run=False, seen_ids=None) -> dict[str, Any]:
 
     removed = 0
     if seen_ids and not retry_ids and remote:
-        removed, deferred = prune_missing(client, remote, seen_ids, dry_run)
+        # A full enumeration includes drafts and empty articles omitted from Markdown.
+        unavailable = seen_ids - saved_ids
+        removed, deferred = prune_missing(client, remote, saved_ids, dry_run, unavailable)
         pending_cleanup += len(deferred)
         retry_ids.extend(deferred)
     finished_at = _utc_now()

@@ -127,3 +127,7 @@ def test_cosmetic_html_changes_do_not_rewrite_markdown(data, monkeypatch):
     scrape_mod.main()
     assert not raw.exists()
     assert not path.exists() and (path.parent / "1-new.md").is_file()
+
+
+def test_code_block_line_endings_are_stable():
+    assert clean_html("<pre>one\r\ntwo</pre>") == clean_html("<pre>one\ntwo</pre>")

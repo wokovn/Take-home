@@ -51,6 +51,7 @@ def _remote_doc(slug, document_id, checksum):
         display_name=slug, state="STATE_ACTIVE",
         name=f"fileSearchStores/test-store/documents/{document_id}",
         custom_metadata=[
+            SimpleNamespace(key="source", string_value=upload_mod.SOURCE),
             SimpleNamespace(key="article_id", string_value=slug.split("-", 1)[0]),
             SimpleNamespace(key="checksum", string_value=checksum),
         ],
@@ -120,6 +121,7 @@ class TestUploadMain:
         client.operations.get.assert_called_once()
         config = client.file_search_stores.upload_to_file_search_store.call_args.kwargs["config"]
         meta = {m["key"]: m for m in config["custom_metadata"]}
+        assert meta["source"]["string_value"] == upload_mod.SOURCE
         assert meta["article_id"]["string_value"] == "101"
         assert meta["article_url"]["string_value"] == "https://support.optisigns.com/hc/101"
         assert meta["source_updated_at"]["string_value"] == stamp
@@ -303,3 +305,61 @@ class TestUploadMain:
         removed, retry = upload_mod.prune_missing(client, {"2": [doc]}, {"1"}, False)
         assert removed == 0 and not client.events
         assert retry == ([] if reason == "wrong-origin" else ["2"])
+
+    def test_cleanup_respects_source_and_recognizes_legacy(self, tmp_path, monkeypatch):
+        md = self._setup_env(tmp_path, monkeypatch)
+        (md / "2-guide.md").write_text("Guide")
+        current = _remote_doc("2-guide", "current", hashlib.sha256(b"Guide").hexdigest())
+        foreign = _remote_doc("2-guide", "foreign", "old")
+        foreign.custom_metadata[0].string_value = "other"
+        unknown = _remote_doc("2-guide", "unknown", "old")
+        for doc in (current, unknown):
+            doc.custom_metadata.pop(0)
+        url = "https://support.optisigns.com/hc/en-us/articles/2-guide"
+        for doc in (current, foreign):
+            doc.custom_metadata.append(SimpleNamespace(key="article_url", string_value=url))
+        client = _fake_client([current, foreign, unknown])
+        monkeypatch.setattr(upload_mod.genai, "Client", lambda: client)
+        assert upload_mod.main()["skipped"] == 1
+        assert not client.events
+
+    @pytest.mark.parametrize("detail,remove", [
+        ({"id": 2, "draft": True}, True),
+        ({"id": 2, "body": "<p><br></p>"}, True),
+        ({"id": 2, "body": "<img src='a'>"}, False),
+        ({"id": 2, "body": "Live"}, False),
+        ({"id": 2, "body": None}, False),
+        ({"id": 3, "draft": True}, False),
+    ])
+    def test_full_scan_rechecks_unsaved_article(self, tmp_path, monkeypatch, detail, remove):
+        import scrape.main as scrape
+        md = self._setup_env(tmp_path, monkeypatch)
+        monkeypatch.setattr(scrape, "MD_DIR", md)
+        monkeypatch.setattr(scrape, "RAW_DIR", tmp_path / "raw")
+        monkeypatch.delenv("MAX_ARTICLES", raising=False)
+        page = {"articles": [{"id": 2, "draft": detail.get("draft", False), "body": ""}],
+                "next_page": None, "count": 1}
+        monkeypatch.setattr(scrape, "fetch_page", Mock(return_value=page))
+        result = scrape.main()
+        assert result["full_scan"] and result["saved"] == 0
+        doc = _remote_doc("2-old", "old", "hash")
+        url = "https://support.optisigns.com/hc/en-us/articles/2-old"
+        doc.custom_metadata.append(SimpleNamespace(key="article_url", string_value=url))
+        client = _fake_client([doc])
+        monkeypatch.setattr(upload_mod.genai, "Client", lambda: client)
+        response = Mock(status_code=200)
+        response.json.return_value = {"article": detail}
+        monkeypatch.setattr(upload_mod.requests, "get", Mock(return_value=response))
+        summary = upload_mod.main(seen_ids=result["seen_ids"])
+        assert summary["removed"] == int(remove)
+        assert summary["retry_article_ids"] == ([] if remove else ["2"])
+        assert client.events == ([("delete", doc.name)] if remove else [])
+
+
+def test_delta_keeps_one_matching_version_regardless_of_api_order():
+    docs = [_remote_doc("2-guide", key, "current") for key in ("b", "a")]
+    docs.append(_remote_doc("2-guide", "c", "old"))
+    plan = upload_mod.plan_delta(docs, "current")
+    assert plan.action == "skipped"
+    assert plan.delete_after_success == (docs[0].name, docs[2].name)
+    assert upload_mod.plan_delta(docs[::-1], "current") == plan
