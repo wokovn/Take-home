@@ -22,11 +22,14 @@ The container performs one full sync and exits. Add `main.py --dry-run` after `k
 
 The Zendesk article ID stays the same when a title changes. Each upload stores the ID, source, original URL, Markdown checksum, estimated chunk count and, when available, source update time. Changes to the timestamp alone do not trigger a new embedding.
 
+The scraper writes the batch filenames and Zendesk timestamps to `source.json`. Run `python main.py upload` to sync local edits in that batch. The uploader hashes the current Markdown. A fresh scrape restores the website content. Keep the snapshot so the uploader can check source dates and exclude unrelated files.
+
 The [delta planner](../vector_upload/delta.py) compares the local checksum with active versions in Gemini. This lets a fresh runner resume without a local database. Use a dedicated store and one writer at a time. For older documents without a source tag, the planner checks the article ID, URL, filename prefix and presence of a checksum.
 
 | Situation | What the job does |
 | --- | --- |
-| Content changed | Upload the replacement, verify its active state, source, ID and checksum, then delete the previous version. |
+| Local source date is older or missing and Gemini has a newer dated copy | Skip the article and leave all remote versions untouched. |
+| Content changed at the same or a later source date | Upload the replacement, verify its active state, source, ID and checksum, then delete the previous version. |
 | Upload timed out | Keep the old version. On the next run, list remote versions again before deciding whether another upload is needed. |
 | Duplicate active copies | Keep one matching version. Retry failed cleanup on the next run. |
 | Missing article | Only after a complete scan and successful file sync, check the individual Zendesk endpoint for a 404 with `RecordNotFound` before deleting. |

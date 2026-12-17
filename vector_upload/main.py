@@ -173,18 +173,17 @@ def _sync_single_file(
     """Return the action, indexed chunks and number of deletes to retry."""
     text = md_path.read_text(encoding="utf-8")
     checksum = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    if source and source["checksum"] != checksum:
-        raise ValueError("Markdown changed since scrape")
-    plan = plan_delta(versions, checksum)
+    plan = plan_delta(versions, checksum, source.get("updated_at"))
+    reason = f" ({plan.reason})" if plan.reason else ""
     if dry_run:
-        print(f"[PLAN] {plan.action} {md_path.name}, delete {len(plan.delete_after_success)} old version(s)")
+        print(f"[PLAN] {plan.action} {md_path.name}, delete {len(plan.delete_after_success)} old version(s){reason}")
         return plan.action, 0, 0
 
     chunks = 0
     if plan.action != "skipped":
         chunks = _upload_verified(client, store_name, md_path, text, checksum, source.get("updated_at"), settings)
     remaining = sum(not _safe_delete_doc(client, name) for name in plan.delete_after_success)
-    print(f"[{plan.action.upper()}] {md_path.name}")
+    print(f"[{plan.action.upper()}] {md_path.name}{reason}")
     return plan.action, chunks, remaining
 
 

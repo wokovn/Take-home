@@ -1,5 +1,6 @@
 """Decide ownership, version changes and withdrawal without network or disk access."""
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 from google.genai.types import DocumentState
@@ -52,17 +53,31 @@ def confirmed_unpublished(article, article_id: str) -> bool:
 class DeltaPlan:
     action: str
     delete_after_success: tuple[str, ...]
+    reason: str = ""
 
 
-def plan_delta(versions: list[Any], checksum: str) -> DeltaPlan:
+def _source_time(value: str | None) -> datetime:
+    """Treat legacy dates as UTC and missing dates as older than any known version."""
+    if not value:
+        return datetime.min.replace(tzinfo=timezone.utc)
+    stamp = datetime.fromisoformat(value)
+    return stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+
+
+def plan_delta(versions: list[Any], checksum: str, updated_at: str | None = None) -> DeltaPlan:
     """Keep one matching active version. Defer changes while indexing is unresolved."""
     if any(d.state not in (DocumentState.STATE_ACTIVE, DocumentState.STATE_FAILED) for d in versions):
         raise RuntimeError("Remote document pending or in unknown state")
     active = [d for d in versions if d.state == DocumentState.STATE_ACTIVE]
+    local_time = _source_time(updated_at)
+    remote_times = {d.name: _source_time(get_metadata_value(d, "source_updated_at")) for d in active}
+    # Check every active copy before cleanup: a matching hash may belong to an older copy.
+    if remote_times and max(remote_times.values()) > local_time:
+        return DeltaPlan("skipped", (), "remote source is newer or local timestamp is missing")
     matches = [d.name for d in active if get_metadata_value(d, "checksum") == checksum]
     obsolete = {d.name for d in versions}
     if matches:
-        obsolete.remove(min(matches))
+        obsolete.remove(max(sorted(matches), key=remote_times.get))
         action = "skipped"
     else:
         action = "updated" if active else "added"

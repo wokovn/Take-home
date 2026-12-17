@@ -278,16 +278,49 @@ class TestUploadMain:
         assert upload_mod.main()["failed"] == 1
         client.file_search_stores.documents.delete.assert_not_called()
 
-    def test_snapshot_excludes_stale_files_and_rejects_edits(self, tmp_path, monkeypatch):
+    def test_edit_then_resync_without_deleting_snapshot(self, tmp_path, monkeypatch):
         md = self._setup_env(tmp_path, monkeypatch)
-        (md / "1-guide.md").write_text("Edited after scrape")
+        stamp = "2026-12-10T00:00:00Z"
+        path = md / "1-guide.md"
         (md / "2-stale.md").write_text("Unrelated")
-        (tmp_path / "source.json").write_text(json.dumps({"1-guide": {"checksum": "old"}}))
+        # A legacy snapshot can contain a checksum from before the local edit.
+        snapshot = {"1-guide": {"checksum": "old", "updated_at": stamp}}
+        (tmp_path / "source.json").write_text(json.dumps(snapshot))
         client = _fake_client()
         monkeypatch.setattr(upload_mod.genai, "Client", lambda: client)
-        result = upload_mod.main()
-        assert result["retry_article_ids"] == ["1"]
-        assert not client.events
+        stores = client.file_search_stores
+        current = "Original"
+        for body, expected in [("Original", "skipped"), ("Edited", "updated"),
+                               ("Edited", "skipped"), ("Original", "updated")]:
+            path.write_text(body)
+            doc = _remote_doc("1-guide", "current", hashlib.sha256(current.encode()).hexdigest())
+            doc.custom_metadata.append(SimpleNamespace(key="source_updated_at", string_value=stamp))
+            stores.documents.list.return_value = [doc]
+            client.events.clear()
+            result = upload_mod.main()
+            assert result[expected] == 1 and result["added"] == result["failed"] == 0
+            if expected == "updated":
+                assert client.events == [("upload", "1-guide"), ("delete", doc.name)]
+                meta = stores.upload_to_file_search_store.call_args.kwargs["config"]["custom_metadata"]
+                assert next(m["string_value"] for m in meta if m["key"] == "checksum") == hashlib.sha256(body.encode()).hexdigest()
+            else:
+                assert not client.events
+            current = body
+
+    @pytest.mark.parametrize("stamp", ["2026-12-09T23:59:59Z", None])
+    def test_old_or_undated_input_cannot_delete_newer_copy(self, tmp_path, monkeypatch, stamp):
+        md = self._setup_env(tmp_path, monkeypatch)
+        (md / "1-guide.md").write_text("Old")
+        (tmp_path / "source.json").write_text(json.dumps({"1-guide": {"updated_at": stamp}}))
+        old = _remote_doc("1-guide", "old", hashlib.sha256(b"Old").hexdigest())
+        new = _remote_doc("1-guide", "new", "new-hash")
+        new.custom_metadata.append(SimpleNamespace(key="source_updated_at", string_value="2026-12-10T07:00:00+07:00"))
+        client = _fake_client([old, new])
+        monkeypatch.setattr(upload_mod.genai, "Client", lambda: client)
+        for preview in (True, False):
+            result = upload_mod.main(dry_run=preview)
+            assert result["skipped"] == 1 and result["files_embedded"] == 0
+            assert not client.events
 
     @pytest.mark.parametrize("reason", ["wrong-origin", "pending", "ambiguous-404"])
     def test_prune_rejects_unconfirmed_deletions(self, monkeypatch, reason):

@@ -228,7 +228,7 @@ def main(limit: int | None = None) -> dict[str, Any]:
 
     # Ephemeral input for separate scrape/upload commands, never a record of remote state.
     sources = {
-        a["slug"]: {"updated_at": a["updated_at"], "checksum": a["checksum"]}
+        a["slug"]: {"updated_at": a["updated_at"]}
         for a in saved_articles
     }
     snapshot = MD_DIR.parent / "source.json"

@@ -1,6 +1,5 @@
 """Unit tests for Zendesk pagination, backoff retries, slugging, and HTML-to-Markdown cleanup."""
 
-import hashlib
 import json
 from unittest.mock import Mock
 
@@ -92,7 +91,7 @@ def test_snapshot_requires_complete_pagination(data, monkeypatch, limit, count, 
     md = (data / "markdown/1-guide.md").read_text()
     assert md == "# Guide\n\nArticle URL: " + article(1)["html_url"] + "\n\nText\n"
     snapshot = json.loads((data / "source.json").read_text())
-    assert snapshot["1-guide"]["checksum"] == hashlib.sha256(md.encode()).hexdigest()
+    assert snapshot["1-guide"] == {"updated_at": article(1)["updated_at"]}
 
 
 def test_retry_after_and_retry_limit(monkeypatch):
