@@ -1,0 +1,428 @@
+{
+  "model": "gemini-3.8-flash",
+  "thinking_level": "HIGH",
+  "files": [
+    "1500002131621-how-to-use-youtube-live-with-optisigns",
+    "360051014713-how-to-use-youtube-with-optisigns",
+    "360051014773-show-youtube-video-s-subtitle-closed-caption",
+    "360059386254-how-to-use-the-youtube-playlist-app-with-optisigns",
+    "360060202914-how-to-use-youtube-channel-with-optisigns",
+    "360060284174-how-to-use-youtube-live-schedule-with-optisigns",
+    "36911639377683-how-to-use-optisigns-with-microsoft-teams-rooms",
+    "48626115821459-how-to-use-the-youtube-dashboard-app",
+    "52350277262483-connect-microsoft-teams-rooms-to-optisigns-digital-signage",
+    "55416186918163-how-to-get-a-microsoft-teams-webhook-url-for-optisigns-broadcast",
+    "55719322614803-inbound-webhook-datasources-in-designer",
+    "58353855836307-how-to-use-trash-to-restore-deleted-content"
+  ],
+  "runs": [
+    {
+      "config": "256/40",
+      "responses": [
+        {
+          "question": "How do I add a YouTube video?",
+          "expected": "360051014713",
+          "answer": "To add a YouTube video in OptiSigns:\n\n* In the OptiSigns portal, go to **Files/Assets**, select **Apps**, and choose the **YouTube** app.\n* **URL (Required):** Paste the link to your YouTube video, share link, or YouTube Shorts link.\n* **Name (Automatically populated / Optional):** Fills in automatically with the video's title once the link is recognized, though you can edit it to any custom name for organization.\n* **Display and Playback Options (Optional):** Under **Display options**, you can enable **Caption** or **Mute**; under **Playback Options**, you can set **Start At** and **End At** times to play a specific portion of the video.\n* Click **Save** to finish adding the video asset to your **Files/Assets**.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 5,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 18.1
+        },
+        {
+          "question": "Can I restore a deleted screen from Trash? What about a playlist deleted yesterday?",
+          "expected": "58353855836307",
+          "answer": "* **Screens:** No, screens do not go to Trash and cannot be restored from it.\n* **Playlists:** Yes, you can restore a playlist deleted yesterday, as deleted playlists are kept in Trash for 30 days before being permanently deleted.\n* **How to restore:** Open the **Playlists** page, click **Trash** in the sidebar, tick the playlist's checkbox, and click **Restore** (or use the **⋮** menu on the item).\n* **Location details:** By default, it automatically restores to its original folder (or to the Root level if the original folder was deleted); selecting a different folder using **Move…** is optional.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/58353855836307-How-to-Use-Trash-to-Restore-Deleted-Content",
+          "passed": true,
+          "bullets": 4,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 11.5
+        },
+        {
+          "question": "Does connecting a Service Principal automatically push content to my Microsoft Teams Rooms, or do I still need to do anything manually?",
+          "expected": "52350277262483",
+          "answer": "**No**, connecting a Service Principal does not automatically push content to your Microsoft Teams Rooms. Microsoft does not provide a way for apps to push content automatically; the Service Principal only gives OptiSigns read-only visibility to discover and monitor your rooms' status and health.\n\nTo display content on a room, you must complete a one-time manual process:\n\n* **Generate a Signage URL in OptiSigns:** Under the **Signage URLs** tab, click **New Signage URL** and assign content. (**Required:** selecting a **Content Type**—Asset, Playlist, or Schedule—and choosing the specific item to play).\n* **Paste the URL into the Teams Rooms Portal:** In Microsoft's portal under **Digital signage**, add a new source (**required:** a source name and the **Custom URL**), review/finish, and assign it to your Teams Room(s).\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/52350277262483-Connect-Microsoft-Teams-Rooms-to-OptiSigns-Digital-Signage",
+          "passed": true,
+          "bullets": 2,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 13.9
+        },
+        {
+          "question": "What happens when I send a single object with PUT to a Designer inbound webhook? What should I send instead?",
+          "expected": "55719322614803",
+          "answer": "What happens depends on the display mode of your Inbound Webhook DataSource:\n\n* **Event mode:** A single JSON object sent without brackets is rejected. Instead, you must send the row(s) formatted as a JSON array/list enclosed in square brackets—even if there is only one item (e.g., `[{\"order\": \"1042\"}]`)—or wrapped as `{\"data\": [...]}`.\n* **State mode:** A single JSON object is accepted; PUT replaces the current values with the new object.\n* **Field requirements:** Payload fields are optional, but in State mode, any field omitted from the payload is automatically cleared (and an empty body `{}` clears everything).\n* **Required header:** The `Content-Type: application/json` header is required for all requests.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/55719322614803-Inbound-Webhook-DataSources-in-Designer",
+          "passed": true,
+          "bullets": 4,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 17.4
+        },
+        {
+          "question": "Do I have to enter a Name for a YouTube Short? Which field is required?",
+          "expected": "360051014713",
+          "answer": "No, you do not have to enter a name manually.\n\n* **URL (Required field):** The **URL** is the **only required field**. You can paste a YouTube Shorts link, regular video link, or share link.\n* **Name (Automatically populated / Optional):** The **Name** field is automatically populated with the video’s title as soon as you paste the link. It is used only for organizational purposes within OptiSigns and can be customized if you choose.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 2,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 14.2
+        },
+        {
+          "question": "What is the weather in Hanoi today?",
+          "expected": null,
+          "answer": "I'm OptiBot, the customer-support bot for OptiSigns.com. I can only answer questions using the uploaded OptiSigns support docs, and I cannot find information about that in the uploaded docs.",
+          "passed": true,
+          "bullets": 0,
+          "citations": 0,
+          "refusal": true,
+          "seconds": 6.8
+        }
+      ]
+    },
+    {
+      "config": "400/0",
+      "responses": [
+        {
+          "question": "How do I add a YouTube video?",
+          "expected": "360051014713",
+          "answer": "To add a YouTube video in OptiSigns:\n\n* Go to **Files/Assets**, select **Apps**, search for **YouTube**, and click the **YouTube** app.\n* **URL** (**Required**): Paste the link to a public or unlisted YouTube video, share link, or Shorts link.\n* **Name** (**Automatically populated / Optional to edit**): Automatically fills in with the YouTube video's title once the link is recognized; you can edit it for organizational purposes.\n* **Display & Playback Options** (**Optional**): Under Display options, you can toggle **Caption** and **Mute**. Under Playback options, you can adjust **Start At** or **End At** (which is automatically set to the full length of the video) to play only a specific segment.\n* Click **Save** to add the video to your Files/Assets.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 5,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 10.3
+        },
+        {
+          "question": "Can I restore a deleted screen from Trash? What about a playlist deleted yesterday?",
+          "expected": "58353855836307",
+          "answer": "* **Screens:** No, you cannot restore a deleted screen from Trash because screens do not go to Trash.\n* **Playlists deleted yesterday:** Yes, deleted playlists can be restored. Items remain in Trash for 30 days before being permanently removed.\n* **How to restore the playlist:** Navigate to the **Playlists** page, select **Trash** in the sidebar, locate the playlist, and click **Restore** (via the bottom bar or the **⋮** menu).\n* **Visibility:** Account Owners and Super Admins can view and restore any deleted item, whereas other roles can only view and restore playlists they deleted themselves.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/58353855836307-How-to-Use-Trash-to-Restore-Deleted-Content",
+          "passed": true,
+          "bullets": 4,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 10.9
+        },
+        {
+          "question": "Does connecting a Service Principal automatically push content to my Microsoft Teams Rooms, or do I still need to do anything manually?",
+          "expected": "52350277262483",
+          "answer": "See the linked documentation for the full steps.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/52350277262483-Connect-Microsoft-Teams-Rooms-to-OptiSigns-Digital-Signage",
+          "passed": false,
+          "bullets": 0,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 22.1
+        },
+        {
+          "question": "What happens when I send a single object with PUT to a Designer inbound webhook? What should I send instead?",
+          "expected": "55719322614803",
+          "answer": "See the linked documentation for the full steps.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/55719322614803-Inbound-Webhook-DataSources-in-Designer",
+          "passed": false,
+          "bullets": 0,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 17.7
+        },
+        {
+          "question": "Do I have to enter a Name for a YouTube Short? Which field is required?",
+          "expected": "360051014713",
+          "answer": "* **Name (Automatically Populated / Optional):** You do not have to enter a name manually. It automatically fills in with the video's title as soon as you paste the link, though you can edit it for internal organization.\n* **URL (Required):** The **URL** is the only required field.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 2,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 10.4
+        },
+        {
+          "question": "What is the weather in Hanoi today?",
+          "expected": null,
+          "answer": "I'm OptiBot, the customer-support bot for OptiSigns.com. I can only answer questions using the uploaded OptiSigns support docs, and I cannot find information about that in the uploaded docs.",
+          "passed": true,
+          "bullets": 0,
+          "citations": 0,
+          "refusal": true,
+          "seconds": 7.1
+        }
+      ]
+    },
+    {
+      "config": "400/50",
+      "responses": [
+        {
+          "question": "How do I add a YouTube video?",
+          "expected": "360051014713",
+          "answer": "To add a YouTube video in OptiSigns:\n\n* In the OptiSigns portal, go to **Files/Assets** > **Apps**, search for **YouTube**, and select the **YouTube** app.\n* Enter the **URL** (**Required**): Paste a regular video link, share link, or YouTube Shorts link.\n* Adjust the **Name** (**Automatically populated / Optional**): Automatically fills with the video's title once the URL is entered; you can edit it for organizational purposes.\n* Configure **Display Options** and **Playback Options** (**Optional**): You can optionally enable **Caption**, select **Mute**, or set **Start At** and **End At** timestamps to play a specific portion of the video.\n* Click **Save** to add the video asset to your Files/Assets.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 5,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 13.3
+        },
+        {
+          "question": "Can I restore a deleted screen from Trash? What about a playlist deleted yesterday?",
+          "expected": "58353855836307",
+          "answer": "* **Restoring a deleted screen:** No, screens do not go to Trash and cannot be restored from there.\n* **Restoring a playlist deleted yesterday:** Yes, deleted playlists go to the Playlists Trash and can be restored within 30 days of deletion.\n* **How to restore the playlist:** Go to the **Playlists** page, click **Trash** in the sidebar, tick the checkbox next to the playlist, and click **Restore** (or select **Restore** from the **⋮** menu).\n* **User permissions:** Owners and Super Admins can view and restore any deleted item, while other roles can only see and restore items they deleted themselves.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/58353855836307-How-to-Use-Trash-to-Restore-Deleted-Content",
+          "passed": true,
+          "bullets": 4,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 12.3
+        },
+        {
+          "question": "Does connecting a Service Principal automatically push content to my Microsoft Teams Rooms, or do I still need to do anything manually?",
+          "expected": "52350277262483",
+          "answer": "**No**, connecting a Service Principal does not automatically push content to Microsoft Teams Rooms. Microsoft does not offer a way for apps to push content automatically; the Service Principal only grants OptiSigns visibility to discover and monitor room devices.\n\nTo show content on your rooms, you must manually configure a signage URL:\n\n* **Manual Setup Required**: Generate a Signage URL in OptiSigns, assign your content, and perform a one-time manual paste of that URL into the Microsoft Teams Rooms portal under **Digital signage**.\n* **Required Fields**: When minting the URL in OptiSigns, **Name** is required. In the content dialog, selecting a **Content Type** (Asset, Playlist, or Schedule) and specific content item is required.\n* **Optional Fields**: **Target label** is optional (it acts only as a reference note to help you remember where the URL will be pasted).\n* **Automatically Populated Fields**: The **Signage URL** itself is automatically minted and copied to your clipboard after saving.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/52350277262483-Connect-Microsoft-Teams-Rooms-to-OptiSigns-Digital-Signage",
+          "passed": true,
+          "bullets": 4,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 20.9
+        },
+        {
+          "question": "What happens when I send a single object with PUT to a Designer inbound webhook? What should I send instead?",
+          "expected": "55719322614803",
+          "answer": "What happens depends on the webhook’s display mode:\n\n* **In Event mode:** A single object without enclosing brackets is rejected. To replace every row, you must send the rows as a list (a JSON array)—even when there is only one item (e.g., `[{\"order\": \"1042\"}]`)—or wrap it as `{\"data\": [ ... ]}`.\n* **In State mode:** Sending a single object with `PUT` is accepted and replaces the current values (any field left out of the object is cleared).\n* **Required payload formatting:** All requests require the `Content-Type: application/json` header. While Event mode requires a list (array) structure for `PUT`, custom individual row expiry fields like `__opti_ttl` are optional.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/55719322614803-Inbound-Webhook-DataSources-in-Designer",
+          "passed": true,
+          "bullets": 3,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 13.1
+        },
+        {
+          "question": "Do I have to enter a Name for a YouTube Short? Which field is required?",
+          "expected": "360051014713",
+          "answer": "* **Name (Automatically populated / Optional):** No, you do not need to enter a Name manually. It is automatically populated with the video's title as soon as you paste the link, though you can change it if you wish (it is used only for internal organization).\n* **URL (Required):** The **URL** field is the only required field, where you paste the YouTube Shorts link.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 2,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 9.2
+        },
+        {
+          "question": "What is the weather in Hanoi today?",
+          "expected": null,
+          "answer": "I'm OptiBot, the customer-support bot for OptiSigns.com. I can only answer questions using the uploaded OptiSigns support docs, and I cannot find information about that in the uploaded docs.",
+          "passed": true,
+          "bullets": 0,
+          "citations": 0,
+          "refusal": true,
+          "seconds": 8.5
+        }
+      ]
+    },
+    {
+      "config": "400/100",
+      "responses": [
+        {
+          "question": "How do I add a YouTube video?",
+          "expected": "360051014713",
+          "answer": "To add a YouTube video in OptiSigns:\n\n* **Navigate to the app:** Go to **Files/Assets**, select **Apps**, search for **YouTube**, and click the **YouTube** app.\n* **URL (*Required*):** Enter a valid link to a public or unlisted YouTube video, share link, or YouTube Shorts link.\n* **Name (*Automatically populated / Optional*):** Automatically fills with the video's title after entering the URL; you can optionally edit it for internal organization.\n* **Display & Playback Options (*Optional*):** You can optionally enable **Caption** or **Mute**, or adjust **Start At** and **End At** times (which automatically default to the full video length) to trim the video.\n* **Save:** Click **Save** to create the asset, making it available in your Files/Assets to deploy to screens, playlists, or schedules.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 5,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 11.8
+        },
+        {
+          "question": "Can I restore a deleted screen from Trash? What about a playlist deleted yesterday?",
+          "expected": "58353855836307",
+          "answer": "* **Deleted Screen:** No, you cannot restore a deleted screen from Trash because screens do not go to Trash.\n* **Deleted Playlist:** Yes, you can restore a playlist deleted yesterday. Deleted playlists move to Trash and remain there for 30 days before permanent deletion.\n* **How to restore it:** Open the **Playlists** page, click **Trash** in the sidebar (below Favorites), select the playlist's checkbox, and click **Restore** (or click the **⋮** menu on the playlist and select Restore).\n* **Permissions note:** Account Owners and Super Admins can view and restore any item in Trash, whereas other user roles can only see and restore items they deleted themselves.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/58353855836307-How-to-Use-Trash-to-Restore-Deleted-Content",
+          "passed": true,
+          "bullets": 4,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 11.9
+        },
+        {
+          "question": "Does connecting a Service Principal automatically push content to my Microsoft Teams Rooms, or do I still need to do anything manually?",
+          "expected": "52350277262483",
+          "answer": "See the linked documentation for the full steps.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/52350277262483-Connect-Microsoft-Teams-Rooms-to-OptiSigns-Digital-Signage",
+          "passed": false,
+          "bullets": 0,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 26.2
+        },
+        {
+          "question": "What happens when I send a single object with PUT to a Designer inbound webhook? What should I send instead?",
+          "expected": "55719322614803",
+          "answer": "See the linked documentation for the full steps.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/55719322614803-Inbound-Webhook-DataSources-in-Designer",
+          "passed": false,
+          "bullets": 0,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 20.1
+        },
+        {
+          "question": "Do I have to enter a Name for a YouTube Short? Which field is required?",
+          "expected": "360051014713",
+          "answer": "When setting up a YouTube Short in the YouTube app:\n\n* **Name (Automatically Populated / Optional):** No, you do not have to enter a name manually. It automatically populates with the video's title as soon as you paste the link, though you can change it if you like (it is for internal organization only and does not display on screens).\n* **URL (Required):** The **URL** field is the only required field. You can paste a YouTube Shorts link directly into this field.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 2,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 9.3
+        },
+        {
+          "question": "What is the weather in Hanoi today?",
+          "expected": null,
+          "answer": "I'm OptiBot, the customer-support bot for OptiSigns.com. I can only answer questions using the uploaded OptiSigns support docs, and I cannot find information about that in the uploaded docs.",
+          "passed": true,
+          "bullets": 0,
+          "citations": 0,
+          "refusal": true,
+          "seconds": 8.3
+        }
+      ]
+    },
+    {
+      "config": "512/50",
+      "responses": [
+        {
+          "question": "How do I add a YouTube video?",
+          "expected": "360051014713",
+          "answer": "To add a YouTube video in OptiSigns:\n\n* Go to **Files/Assets** > **Apps** in the OptiSigns portal and select the **YouTube** app.\n* Enter the **URL** (**Required**): Paste a regular YouTube video link, share link, or Shorts link.\n* Review the **Name** (**Automatically populated / Optional**): Auto-fills with the video's title once the URL is pasted, but you can edit it.\n* Configure additional settings (**Optional**): Adjust **Display Options** (Caption or Mute) and **Playback Options** (Start At and End At times).\n* Click **Save** to add the video to your Files/Assets.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 5,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 14.7
+        },
+        {
+          "question": "Can I restore a deleted screen from Trash? What about a playlist deleted yesterday?",
+          "expected": "58353855836307",
+          "answer": "* **Deleted screens:** No, screens do not go to Trash and cannot be restored.\n* **Playlist deleted yesterday:** Yes, deleted playlists move to Trash and remain there for 30 days before being permanently deleted.\n* **How to restore your playlist:** Go to the **Playlists** page, click **Trash** in the sidebar, check the box next to your playlist, and click **Restore** (or click the **⋮** menu and select **Restore**).\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/58353855836307-How-to-Use-Trash-to-Restore-Deleted-Content",
+          "passed": true,
+          "bullets": 3,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 12.6
+        },
+        {
+          "question": "Does connecting a Service Principal automatically push content to my Microsoft Teams Rooms, or do I still need to do anything manually?",
+          "expected": "52350277262483",
+          "answer": "No, connecting a Service Principal **does not** automatically push content to your Microsoft Teams Rooms. Microsoft does not provide an automated way for apps to push content; the Service Principal connection only provides visibility so OptiSigns can discover and monitor your rooms (model, online/offline status, and health).\n\nTo display content on your rooms, you must complete a one-time manual process:\n\n* **Generate a Signage URL and assign content**: Go to the **Signage URLs** tab in OptiSigns to create a URL and assign your content.\n  * **Required fields**: **Name** (a identifier for the URL) and **Content Type** (choosing an Asset, Playlist, or Schedule).\n  * **Optional fields**: **Target label** (a note to help you remember where the URL is pasted).\n  * **Automatically generated**: The **Signage URL** itself is automatically minted and copied to your clipboard once content is saved.\n* **Paste the URL in Microsoft's portal**: Manually add the URL as a **Custom URL** source under **Digital signage** in the Microsoft Teams Rooms portal and assign it to your room(s).\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/52350277262483-Connect-Microsoft-Teams-Rooms-to-OptiSigns-Digital-Signage",
+          "passed": true,
+          "bullets": 5,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 16.9
+        },
+        {
+          "question": "What happens when I send a single object with PUT to a Designer inbound webhook? What should I send instead?",
+          "expected": "55719322614803",
+          "answer": "See the linked documentation for the full steps.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/55719322614803-Inbound-Webhook-DataSources-in-Designer",
+          "passed": false,
+          "bullets": 0,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 19.1
+        },
+        {
+          "question": "Do I have to enter a Name for a YouTube Short? Which field is required?",
+          "expected": "360051014713",
+          "answer": "* **Name (Automatically populated / Optional):** No, you do not have to enter a name manually. It is automatically populated with the video's title as soon as you paste the link, though you can edit it to anything you like for organizational purposes.\n* **Required field:** The **URL** is the only required field, where you can paste your YouTube Shorts link.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 2,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 9.1
+        },
+        {
+          "question": "What is the weather in Hanoi today?",
+          "expected": null,
+          "answer": "I'm OptiBot, the customer-support bot for OptiSigns.com. I can only answer questions using the uploaded OptiSigns support docs, and I cannot find information about that in the uploaded docs.",
+          "passed": true,
+          "bullets": 0,
+          "citations": 0,
+          "refusal": true,
+          "seconds": 7.5
+        }
+      ]
+    },
+    {
+      "config": "512/80",
+      "responses": [
+        {
+          "question": "How do I add a YouTube video?",
+          "expected": "360051014713",
+          "answer": "To add a YouTube video to OptiSigns:\n\n* In the OptiSigns portal, go to **Files/Assets** > **Apps**, search for **YouTube**, and select the **YouTube** app.\n* **URL (Required):** Paste your YouTube video link, share link, or YouTube Shorts link.\n* **Name (Automatically populated / Optional):** Automatically populates with the video's title once the link is recognized, though you can edit it.\n* **Display & Playback Options (Optional):** Set display preferences such as **Caption** or **Mute** (both off by default), or define **Start At** and **End At** timestamps to play only part of the video.\n* Click **Save** to finish creating your YouTube asset.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 5,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 13.9
+        },
+        {
+          "question": "Can I restore a deleted screen from Trash? What about a playlist deleted yesterday?",
+          "expected": "58353855836307",
+          "answer": "* **Screens:** No, screens do not go to Trash and cannot be restored from it.\n* **Playlists:** Yes, you can restore a playlist deleted yesterday because deleted playlists remain in Trash for 30 days before permanent deletion.\n* **How to restore:** Open the **Playlists** page, select **Trash** in the sidebar (under Favorites), tick the checkbox next to the playlist, and click **Restore** at the bottom (or select **Restore** from the **⋮** menu).\n* **Fields:** Restoring does not require any input fields; the playlist's destination is automatically set back to its original folder (or to the Root directory if that folder was deleted).\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/58353855836307-How-to-Use-Trash-to-Restore-Deleted-Content",
+          "passed": true,
+          "bullets": 4,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 17.1
+        },
+        {
+          "question": "Does connecting a Service Principal automatically push content to my Microsoft Teams Rooms, or do I still need to do anything manually?",
+          "expected": "52350277262483",
+          "answer": "See the linked documentation for the full steps.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/52350277262483-Connect-Microsoft-Teams-Rooms-to-OptiSigns-Digital-Signage",
+          "passed": false,
+          "bullets": 0,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 18.6
+        },
+        {
+          "question": "What happens when I send a single object with PUT to a Designer inbound webhook? What should I send instead?",
+          "expected": "55719322614803",
+          "answer": "What happens depends on the DataSource's display mode:\n\n* **Event mode:** A single object without brackets is rejected and returns an HTTP `400` error. Instead, send the rows as a JSON array/list even if there is only one row (e.g., `[{\"order\": \"1042\"}]`), or wrapped as `{\"data\": [...]}`.\n* **State mode:** A `PUT` request containing a single object is accepted and replaces the entire current state (any fields not included are cleared).\n* **Required vs. Optional Fields & Parameters:**\n  * **Required:** The `Content-Type: application/json` header, authentication via the webhook key (provided either as a `?key=` URL parameter or an `X-Webhook-Key` header), and array brackets `[...]` for Event mode PUT payloads.\n  * **Optional:** An individual row expiration via `__opti_ttl` in the payload (or `?ttl=` in the URL), and duplicate prevention via the `X-Request-Id` header.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/55719322614803-Inbound-Webhook-DataSources-in-Designer",
+          "passed": true,
+          "bullets": 5,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 13.1
+        },
+        {
+          "question": "Do I have to enter a Name for a YouTube Short? Which field is required?",
+          "expected": "360051014713",
+          "answer": "* **Name (Automatically Populated / Optional to edit):** No, you do not have to enter a name manually. The **Name** field automatically fills in with the video's title as soon as you paste the link, though you can edit it if you choose.\n* **URL (Required):** The **URL** is the only required field, where you paste your YouTube Shorts link.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+          "passed": true,
+          "bullets": 2,
+          "citations": 1,
+          "refusal": false,
+          "seconds": 11.8
+        },
+        {
+          "question": "What is the weather in Hanoi today?",
+          "expected": null,
+          "answer": "I'm OptiBot, the customer-support bot for OptiSigns.com. I can only answer questions using the uploaded OptiSigns support docs, and I cannot find information about that in the uploaded docs.",
+          "passed": true,
+          "bullets": 0,
+          "citations": 0,
+          "refusal": true,
+          "seconds": 6.8
+        }
+      ]
+    }
+  ],
+  "smoke_test": {
+    "model": "gemini-3.5-flash-lite",
+    "thinking_level": "MINIMAL",
+    "config": "400/50",
+    "files_indexed": 399,
+    "responses": [
+      {
+        "question": "How do I add a YouTube video?",
+        "answer": "To add a YouTube video in OptiSigns, follow these steps:\n\n* Go to **Files/Assets** in the OptiSigns portal, select **Apps**, search for **YouTube**, and open the YouTube app.\n* **URL** (Required): Paste the link to your public or unlisted YouTube video, share link, or Shorts link.\n* **Name** (Automatically populated / Optional): Fills in automatically with the video's title once you paste the link, but can be changed for organizational purposes.\n* **Display Options & Playback Options** (Optional): Configure settings like Captions, Mute, or choose specific start and end times for the video.\n* Click **Save** to create the asset, which you can then deploy to your screens, playlists, or schedules.\n\nArticle URL: https://support.optisigns.com/hc/en-us/articles/360051014713-How-to-Use-YouTube-with-OptiSigns",
+        "seconds": 3.67
+      },
+      {
+        "question": "What is the weather in Hanoi today?",
+        "answer": "I'm OptiBot, the customer-support bot for OptiSigns.com. I can only answer questions using the uploaded OptiSigns support docs, and I cannot find information about that in the uploaded docs.",
+        "seconds": 3.11
+      }
+    ]
+  }
+}

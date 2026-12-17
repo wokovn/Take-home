@@ -1,29 +1,29 @@
 # OptiBot
 
-A Python CLI that answers OptiSigns questions with Gemini File Search and cites the source article.
+A Python CLI that turns OptiSigns Help Center articles into Markdown and answers support questions with **Gemini 3.5 Flash-Lite**, File Search and source links.
 
-**399 articles synced.** The [upload](docs/upload-report.json) added 368 files and skipped 31. The [next run](https://github.com/wokovn/Take-home/actions/runs/49966083890) skipped all 399 with zero failures.
+[Benchmark results](https://github.com/wokovn/Take-home/blob/main/docs/benchmark.md) · [Recorded answers](https://github.com/wokovn/Take-home/blob/main/docs/benchmark-answers.json) · [Job logs](https://github.com/wokovn/Take-home/actions/workflows/daily-sync.yml) · [Upload report](https://github.com/wokovn/Take-home/blob/main/docs/upload-report.json) · [Docker setup](https://github.com/wokovn/Take-home/blob/main/docs/sync.md)
 
-[![CLI demo showing the answer to “How do I add a YouTube video?” with its source and examples of unrelated questions](docs/youtube-check.png)](docs/youtube-check.png)
+[![Sample CLI session with a cited YouTube answer and out-of-scope questions](docs/youtube-check.png)](docs/youtube-check.png)
 
-## Try it locally
+## Run locally
 
-Use a Python 3.12 virtual environment. Preview 30 articles as Markdown without an API key.
+Use Python 3.12 in a virtual environment. The first two commands need no API key.
 
 ```sh
 python -m pip install -r requirements.txt
-python main.py scrape --limit 30
+python main.py scrape --limit 30    # Preview Markdown in scrape/data/markdown/
 ```
 
-To run the assistant, copy [`.env.sample`](.env.sample) to `.env` and set `GEMINI_API_KEY`. The first sync creates a store and uploads Markdown via the Gemini API.
+Copy [`.env.sample`](.env.sample) to `.env` and set `GEMINI_API_KEY`. The next commands use the Gemini API and may incur charges.
 
 ```sh
-python main.py
+python main.py                      # Sync the full Help Center to File Search
 python main.py ask "How do I add a YouTube video?"
 ```
 
 ## Daily sync
 
-[GitHub Actions (job logs)](https://github.com/wokovn/Take-home/actions/workflows/daily-sync.yml) runs [the Docker job](docs/sync.md) daily at 04:30 Vietnam time. It compares article IDs and Markdown hashes with Gemini metadata to upload only new or changed files.
+At 04:30 Vietnam time, [GitHub Actions](.github/workflows/daily-sync.yml) compares article IDs and Markdown hashes. A full sync added 368 files and skipped 31. The [next run](https://github.com/wokovn/Take-home/actions/runs/49966083890) skipped all 399.
 
-We use **400-token chunks** to keep procedures focused. A **50-token overlap** kept 99.7% of list lines intact in a [local simulation](docs/sync.md#why-400-tokens-with-50-overlap). Chunk counts are estimates.
+In simulation, **400-token chunks with 50-token overlap** kept 99.7% of list lines intact and used 35% fewer estimated chunks than 256/40. [Compare all 25 settings](https://github.com/wokovn/Take-home/blob/main/docs/chunk-comparison.csv).
