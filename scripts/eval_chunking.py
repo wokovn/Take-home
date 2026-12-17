@@ -118,9 +118,9 @@ def evaluate_online(
 
     client = genai.Client()
     sample_files = _select_sample_files(md_dir, max_files)
-    url_map = {p.stem: extract_article_url(p.read_text(encoding="utf-8")) for p in sample_files}
+    sample_urls = {p.stem: extract_article_url(p.read_text(encoding="utf-8")) for p in sample_files}
     missing = {q["article_id"] for q in EVAL_QUESTIONS if q["article_id"]} - {
-        slug.split("-", 1)[0] for slug in url_map
+        slug.split("-", 1)[0] for slug in sample_urls
     }
     if missing:
         raise ValueError(f"Benchmark sample missing target articles: {sorted(missing)}")
@@ -132,6 +132,7 @@ def evaluate_online(
             config={"display_name": f"eval-chunk-{max_tokens}-{overlap}-{int(time.time())}"}
         )
         try:
+            url_map = sample_urls.copy()
             est_chunks = 0
             for md_path in sample_files:
                 text = md_path.read_text(encoding="utf-8")
@@ -163,6 +164,11 @@ def evaluate_online(
                     op = client.operations.get(op)
                 if getattr(op, "error", None):
                     raise RuntimeError(f"Indexing failed for {md_path.name}: {op.error}")
+
+                name = op.response.document_name
+                if "/" not in name:
+                    name = f"{store.name}/documents/{name}"
+                url_map[name] = sample_urls[md_path.stem]
 
             passed = 0
             latencies: list[float] = []
